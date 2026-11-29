@@ -733,9 +733,10 @@ async function queryRecord() {
     var key = cfKey(r.course, r.region, r.batch);
     seen[key] = true;
     // 課程結束後，PT小幫手登記缺席的班顯示「缺席」（後端標 absent），不顯示確認資料按鈕
-    var statusText = r.absent ? '缺席' : (r.status === '候補') ? '已報名(候補中)' : '已報名(正取)';
+    var isAbsent = r.absent || /缺席/.test(String(r.status || ''));
+    var statusText = isAbsent ? '缺席' : (r.status === '候補') ? '已報名(候補中)' : '已報名(正取)';
     var batchDisplay = (r.batch || '—') + (r.classCancelled ? '（取消開班）' : '');
-    cfAddRow(tbody, r.course, r.region, batchDisplay, statusText, (r.classCancelled || r.absent) ? '' : key);
+    cfAddRow(tbody, r.course, r.region, batchDisplay, statusText, (r.classCancelled || isAbsent) ? '' : key);
   });
   // 姓名有異體字等原因，報名紀錄查不到、但資料確認查得到的班，也列出來
   CFS.sessions.forEach(function(s) {
