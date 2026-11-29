@@ -660,6 +660,18 @@ function jsonp(url, timeoutMs) {
   });
 }
 
+// 查詢方式：false＝三個查詢同時送（傳閱 QR 海報、錯開掃碼時用，最快）；true＝合成一個（全班同時掃碼時用）
+var CF_COMBINED = false;
+
+// 連線失敗或逾時 → 等 2.5 秒自動再試一次
+async function jsonpRetry(url, timeoutMs) {
+  try { return await jsonp(url, timeoutMs); }
+  catch (e) {
+    await new Promise(function(r){ setTimeout(r, 2500); });
+    return await jsonp(url, timeoutMs);
+  }
+}
+
 async function queryRecord() {
   var name = document.getElementById('r-name').value.trim();
   var id   = document.getElementById('r-id').value.trim().toUpperCase();
@@ -672,22 +684,35 @@ async function queryRecord() {
   cfReset();
   document.getElementById('loading-record').style.display = 'block';
   SUPP_HOLD.record = true;       // 上傳框等報名紀錄出來才顯示
-  suppLoad('record', name, id); // 上傳資料跟報名紀錄同時查，不用等前一個查完
 
-  // 報名紀錄、資料確認同時查（資料確認的姓名比對較寬鬆，溫／温也查得到）
-  var recP = jsonp(LOOKUP_API + '?name=' + encodeURIComponent(name) + '&id=' + encodeURIComponent(id))
-               .catch(function() { return { status: 'neterr' }; });
-  var cfP = cfApi({ action: 'cfLogin', name: name, id: id }).catch(function() { return null; });
-  var data = await recP, cf = await cfP;
+  // CF_COMBINED = false（目前）：報名紀錄、資料確認、上傳資料三個同時查，最快；失敗各自自動重試一次
+  // CF_COMBINED = true：合成一個請求（cfAll），全班同時掃碼時比較不會卡，但每人多等 1～3 秒
+  var data, cf, all = CF_COMBINED ? await cfApiRetry({ action: 'cfAll', name: name, id: id })
+                                  : { status: 'error', message: '未知的功能' };
+  if (all && all.status === 'ok') {
+    data = all.records || { status: 'neterr' };
+    cf = all.cf || null;
+    if (all.supp && all.supp.status === 'ok') suppSetLoaded('record', all.suppName || name, id, all.supp.items);
+    else suppSetFailed('record');
+  } else if (all && all.status === 'error' && /未知的功能/.test(all.message || '')) {
+    suppLoad('record', name, id);
+    var recP = jsonpRetry(LOOKUP_API + '?name=' + encodeURIComponent(name) + '&id=' + encodeURIComponent(id))
+                 .catch(function() { return { status: 'neterr' }; });
+    var cfP = cfApiRetry({ action: 'cfLogin', name: name, id: id });
+    data = await recP; cf = await cfP;
+  } else {
+    data = { status: 'neterr' }; cf = null;
+    suppSetFailed('record');
+  }
   document.getElementById('loading-record').style.display = 'none';
 
   var cfOk = !!(cf && cf.status === 'ok');
   CFS = { name: name, id: id, sessions: cfOk ? cf.sessions : [], notYet: cfOk ? cf.notYet : [],
           cur: null, editing: false, open: {} };
   var rows = (data && data.records) ? data.records : [];
-  // 姓名有異體字（溫／温）時，補件要用主資料庫裡的姓名查，上傳框才會出現
+  // 舊的三個查詢：姓名有異體字（溫／温）時，補件要用主資料庫裡的姓名再查一次（cfAll 已在後端處理）
   var dbName = CFS.sessions.length ? String(CFS.sessions[0].origName || '').trim() : '';
-  if (dbName && dbName !== name) suppLoad('record', dbName, id);
+  if (!(all && all.status === 'ok') && dbName && dbName !== name) suppLoad('record', dbName, id);
   suppRelease('record');          // 報名紀錄（確認資料按鈕）跟上傳框一起出現
 
   if (!rows.length && !CFS.sessions.length && !CFS.notYet.length) {
@@ -795,6 +820,13 @@ function suppHide(tab) { var b = document.getElementById('supp-' + tab); if (b) 
 
 // 報名紀錄還在查的時候，上傳框先不出現（避免學員只看到「上傳照片」就按，沒做資料確認）
 var SUPP_HOLD = {};
+// cfAll 一起帶回來的上傳資料，直接放進上傳框（不用再查一次）
+function suppSetLoaded(tab, name, id, items) {
+  var me = { name: name, id: id, items: items || [], loaded: true };
+  SUPP[tab] = me;
+  if (!SUPP_HOLD[tab]) suppRender(tab);
+}
+function suppSetFailed(tab) { SUPP[tab] = { failed: true, items: [] }; suppHide(tab); }
 function suppRelease(tab) {
   SUPP_HOLD[tab] = false;
   var me = SUPP[tab];
@@ -814,7 +846,7 @@ async function suppLoad(tab, name, id) {
   box.innerHTML = '<p class="supp-sub" style="margin:0">⏳ 正在查詢需上傳的資料…</p>';
   box.style.display = SUPP_HOLD[tab] ? 'none' : 'block';
   try {
-    var data = await jsonp(LOOKUP_API + '?action=supplement&name=' + encodeURIComponent(name) + '&id=' + encodeURIComponent(id));
+    var data = await jsonpRetry(LOOKUP_API + '?action=supplement&name=' + encodeURIComponent(name) + '&id=' + encodeURIComponent(id));
     if (SUPP[tab] !== me) return; // 已經重新查詢了，舊的結果不要蓋上去
     if (!data || data.status !== 'ok') { me.failed = true; suppHide(tab); return; }
     me.items = data.items || [];
@@ -1054,6 +1086,15 @@ function cfKey(c, r, b) { return [c, r, b].map(function(x){ return String(x == n
 function cfApi(params) {
   var q = Object.keys(params).map(function(k){ return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
   return jsonp(LOOKUP_API + '?' + q, 30000);   // Apps Script 剛啟動時可能超過 10 秒
+}
+
+// 連線失敗或逾時 → 等 2.5 秒自動再試一次
+async function cfApiRetry(params) {
+  for (var t = 0; t < 2; t++) {
+    try { return await cfApi(params); }
+    catch (e) { if (t === 0) await new Promise(function(r){ setTimeout(r, 2500); }); }
+  }
+  return null;
 }
 
 function cfReset() {
