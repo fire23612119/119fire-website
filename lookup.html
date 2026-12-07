@@ -762,17 +762,18 @@ async function queryCert() {
   var birth = document.getElementById('c-birth').value.trim();
 
   if (!name || !id || !birth) { alert('請輸入姓名、身分證字號與出生年月日'); return; }
-  if (!/^[A-Z][12]\d{8}$/.test(id)) { alert('身分證字號格式不正確，請確認後再試'); return; }
+  if (!/^[A-Z][1289]\d{8}$/.test(id)) { alert('身分證字號格式不正確，請確認後再試'); return; }
   if (!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(birth)) { alert('出生年月日格式不正確，請填寫西元年，格式：yyyy/mm/dd'); return; }
 
   hideAll('cert');
   suppHide('cert');
   document.getElementById('loading-cert').style.display = 'block';
-  suppLoad('cert', name, id); // 上傳資料跟證書查詢同時查
+  // 結業證書查詢不顯示上傳框（照片、前次證書只在「報名紀錄查詢」上傳）
 
   try {
     const url  = CERT_API + '?name=' + encodeURIComponent(name) + '&id=' + encodeURIComponent(id) + '&birth=' + encodeURIComponent(birth);
-    const data = await jsonp(url);
+    // 結訓資料庫資料多、第一次查比較慢：等 30 秒，失敗自動再試一次
+    const data = await jsonpRetry(url, 30000);
 
     document.getElementById('loading-cert').style.display = 'none';
 
