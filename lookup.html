@@ -251,6 +251,7 @@
   .supp-btn { padding:9px 18px; border:none; border-radius:8px; font-size:.86rem; font-weight:700; cursor:pointer; font-family:'Noto Sans TC',sans-serif; background:linear-gradient(135deg,#E8673F 0%,#C2462A 100%); color:#fff; white-space:nowrap; }
   .supp-btn.opt { background:linear-gradient(135deg,var(--cyan-500) 0%,var(--teal-700) 100%); }
   .supp-btn:disabled { opacity:.5; cursor:default; }
+  .cf-proj .cf-value { background:#E6F8F7; border:1px solid #9BDDD9; border-radius:8px; padding:10px 12px; line-height:1.7; }
   .supp-nudge { margin:-4px 0 12px; padding:8px 12px; border-radius:8px; background:#FFF6D6; border:1px solid #F2C94C; color:#6B4E00; font-size:.84rem; font-weight:700; line-height:1.6; }
   .supp-done-text { font-size:.8rem; color:#1E7A43; font-weight:600; }
 
@@ -1295,6 +1296,15 @@ function cfFormHtml(s) {
        '<div class="cf-fix' + (s.email ? '' : ' open') + '" id="cf-fix-email"><input class="cf-in" id="cf-v-email" value="' + suppEsc(s.email) + '" placeholder="name@example.com" inputmode="email" autocapitalize="off">' +
        (s.email ? '' : '<div class="cf-sub">電子發票將寄到這個 Email（沒有可不填）</div>') + '</div></div>';
 
+  // 專案客戶（證書寄承辦）：不用確認證書地址與發票
+  if (s.project) {
+    h += '<div class="cf-field cf-proj"><div class="cf-label">證書與發票</div>' +
+         '<div class="cf-value">本課程證書與發票由貴公司承辦人統一處理，<b>無須填寫</b>證書郵寄地址、發票抬頭及統一編號。</div></div>';
+    h += '<div class="cf-msg" id="cf-form-msg"></div>' +
+         '<button class="query-btn" id="cf-submit" onclick="cfSubmit()">送出確認</button>';
+    return h;
+  }
+
   h += '<div class="cf-field must"><div class="cf-label">證書郵寄地址</div>' +
        '<div class="cf-value' + (s.address ? '' : ' cf-empty') + '">' + (s.address ? suppEsc(s.address) : '（報名時未填寫）') + '</div>' +
        (s.address ? cfRadioHtml('cf-r-addr') : '') +
@@ -1332,6 +1342,7 @@ function cfBindForm() {
   toggle('cf-r-birth', 'cf-fix-birth', '0');
   toggle('cf-r-mobile', 'cf-fix-mobile', '0');
   toggle('cf-r-email', 'cf-fix-email', '0');
+  if (CFS.cur && CFS.cur.project) return;   // 專案客戶沒有地址、發票欄
   toggle('cf-r-addr', 'cf-fix-addr', '0');
   toggle('cf-r-inv', 'cf-fix-inv', 'yes');
   toggle('cf-r-inv', 'cf-fix-inv-none', 'none');
@@ -1364,6 +1375,9 @@ async function cfSubmit() {
   else if (re === '0' && a.email.value && !cfEmailOk(a.email.value)) errs.push('Email 格式不正確');
   else if (re === '0' && s.email && !a.email.value) errs.push('請填寫正確的 Email');
 
+  if (s.project) {
+    a.project = true;   // 專案客戶：證書寄承辦，地址與發票不用確認
+  } else {
   var ra = cfChoice('cf-r-addr', !!s.address);
   a.address = { ok: ra === '1', zip: cfEl('cf-v-zip').value.trim(), value: cfEl('cf-v-addr').value.trim() };
   if (ra === null) errs.push('請確認「證書郵寄地址」是否正確');
@@ -1379,6 +1393,7 @@ async function cfSubmit() {
   else if (ri === 'yes') {
     if (a.invoice.company.length < 2) errs.push('請填寫發票抬頭（公司名稱）');
     if (!/^\d{8}$/.test(a.invoice.taxId)) errs.push('統一編號請填 8 碼數字');
+  }
   }
 
   if (errs.length) { cfMsg('cf-form-msg', errs.map(suppEsc).join('<br>'), true); return; }
