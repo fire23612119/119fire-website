@@ -1290,7 +1290,7 @@ function cfFormHtml(s) {
        (s.mobile ? cfRadioHtml('cf-r-mobile') : '') +
        '<div class="cf-fix' + (s.mobile ? '' : ' open') + '" id="cf-fix-mobile"><input class="cf-in" id="cf-v-mobile" value="' + suppEsc(s.mobile) + '" placeholder="0912-345678" inputmode="tel" maxlength="12"></div></div>';
 
-  h += '<div class="cf-field"><div class="cf-label">Email</div>' +
+  if (!s.project) h += '<div class="cf-field"><div class="cf-label">Email</div>' +
        '<div class="cf-value' + (s.email ? '' : ' cf-empty') + '">' + (s.email ? suppEsc(s.email) : '（報名時未填寫）') + '</div>' +
        (s.email ? cfRadioHtml('cf-r-email') : '') +
        '<div class="cf-fix' + (s.email ? '' : ' open') + '" id="cf-fix-email"><input class="cf-in" id="cf-v-email" value="' + suppEsc(s.email) + '" placeholder="name@example.com" inputmode="email" autocapitalize="off">' +
@@ -1299,7 +1299,7 @@ function cfFormHtml(s) {
   // 專案客戶（證書寄承辦）：不用確認證書地址與發票
   if (s.project) {
     h += '<div class="cf-field cf-proj"><div class="cf-label">證書與發票</div>' +
-         '<div class="cf-value">本課程證書與發票由貴公司承辦人統一處理，<b>無須填寫</b>證書郵寄地址、發票抬頭及統一編號。</div></div>';
+         '<div class="cf-value">本課程證書與發票由貴公司承辦人統一處理，<b>無須填寫</b>Email、證書郵寄地址、發票抬頭及統一編號。</div></div>';
     h += '<div class="cf-msg" id="cf-form-msg"></div>' +
          '<button class="query-btn" id="cf-submit" onclick="cfSubmit()">送出確認</button>';
     return h;
@@ -1341,8 +1341,8 @@ function cfBindForm() {
   toggle('cf-r-name', 'cf-fix-name', '0');
   toggle('cf-r-birth', 'cf-fix-birth', '0');
   toggle('cf-r-mobile', 'cf-fix-mobile', '0');
+  if (CFS.cur && CFS.cur.project) return;   // 專案客戶沒有 Email、地址、發票欄
   toggle('cf-r-email', 'cf-fix-email', '0');
-  if (CFS.cur && CFS.cur.project) return;   // 專案客戶沒有地址、發票欄
   toggle('cf-r-addr', 'cf-fix-addr', '0');
   toggle('cf-r-inv', 'cf-fix-inv', 'yes');
   toggle('cf-r-inv', 'cf-fix-inv-none', 'none');
@@ -1369,8 +1369,8 @@ async function cfSubmit() {
   if (rm === null) errs.push('請確認「行動電話」是否正確');
   else if (rm === '0' && !cfMobileOk(a.mobile.value)) errs.push('行動電話請填 09 開頭共 10 碼');
 
-  var re = s.email ? cfRv('cf-r-email') : '0';
-  a.email = { ok: re === '1', value: cfEl('cf-v-email').value.trim() };
+  var re = s.project ? '1' : (s.email ? cfRv('cf-r-email') : '0');   // 專案客戶：Email 不用確認
+  a.email = { ok: re === '1', value: s.project ? '' : cfEl('cf-v-email').value.trim() };
   if (re === null) errs.push('請確認「Email」是否正確');
   else if (re === '0' && a.email.value && !cfEmailOk(a.email.value)) errs.push('Email 格式不正確');
   else if (re === '0' && s.email && !a.email.value) errs.push('請填寫正確的 Email');
