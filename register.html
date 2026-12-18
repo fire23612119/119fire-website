@@ -636,7 +636,15 @@
 // 若無課程參數，立即跳回首頁課程區塊，避免頁面閃爍
 (function() {
   var params = new URLSearchParams(location.search);
+  // 2026-12：團體專屬連結（?g=代碼）沒帶 type 時，自動帶入該團體的預設課程類別
+  var GROUP_DEFAULT_TYPE = { ty26: 'fire', tn26: 'fire' };
   if (!params.get('type')) {
+    var g = params.get('g');
+    if (g && GROUP_DEFAULT_TYPE[g]) {
+      params.set('type', GROUP_DEFAULT_TYPE[g]);
+      window.location.replace('register.html?' + params.toString());
+      return;
+    }
     window.location.replace('index.html#courses');
   }
 })();
@@ -4466,6 +4474,34 @@ const COURSE_DATA = [
   });
 })();
 
+/* =====================================================================
+   團體專屬報名連結（2026-12 新增）
+   ── 網址加 ?g=代碼，例：register.html?g=tn26
+   ── 只顯示該團體的地區（與課程類別），頁面上方顯示團體名稱
+   ── 代碼會一路帶到 form.html，送出時由主資料庫程式對照代碼寫入「來源」
+      （來源文字不放在網頁上，避免有人改網址冒用）
+   ── 新增團體：在下面加一行即可；types 不寫 = 不限課程類別
+   ── 代碼不在名單上 → 當作一般報名頁，不受影響
+===================================================================== */
+const GROUP_LINKS = {
+  ty26: { label: '桃園市幼教托嬰協會 專案報名', regions: ['桃園區', '中壢區'], types: ['fire'] },
+  tn26: { label: '台南補教協會 專案報名',       regions: ['台南市'],         types: ['fire'] }
+};
+const GROUP_CODE = (function () {
+  const g = new URLSearchParams(location.search).get('g');
+  return g && GROUP_LINKS[g] ? g : null;
+})();
+const GROUP = GROUP_CODE ? GROUP_LINKS[GROUP_CODE] : null;
+if (GROUP) {
+  // 只留下這個團體的地區／課程類別（直接改 COURSE_DATA，後面所有畫面自動跟著變）
+  for (let i = COURSE_DATA.length - 1; i >= 0; i--) {
+    const d = COURSE_DATA[i];
+    const okRegion = GROUP.regions.indexOf(d.region) > -1;
+    const okType = !GROUP.types || GROUP.types.indexOf(d.type) > -1;
+    if (!okRegion || !okType) COURSE_DATA.splice(i, 1);
+  }
+}
+
 
 /* =====================================================================
    場次日期狀態判斷
@@ -4842,6 +4878,17 @@ function checkUrl() {
     const kindLabel = kindParam ? `（${kindParam}）` : '';
     bannerText.textContent = `${selected.courseLabel}${kindLabel}`;
     banner.style.display = 'flex';
+  }
+
+  // 團體專屬連結：標題、橫幅顯示團體名稱；「返回課程選擇」改回本團體連結
+  if (GROUP) {
+    const h1 = document.querySelector('.page-hero h1');
+    if (h1) h1.textContent = GROUP.label;
+    const hp = document.querySelector('.page-hero p');
+    if (hp) hp.textContent = '本頁為團體專屬報名頁面，僅列出適用的地區與梯次。';
+    if (bannerText) bannerText.textContent = GROUP.label + '｜' + bannerText.textContent;
+    const back = document.querySelector('#p1-actions a.btn-ghost');
+    if (back) back.style.display = 'none';
   }
 
   // Render regions filtered by type+kind
@@ -5275,6 +5322,7 @@ document.getElementById('btn-go-form')?.addEventListener('click', async () => {
     waitlist:   selected.batch.isWaitlist ? '1' : '0',
   });
   if (unverified) params.set('unverified', '1');
+  if (GROUP_CODE) params.set('g', GROUP_CODE);   // 團體專屬連結：代碼帶到報名表單
   window.location.href = 'form.html?' + params.toString();
 });
 

@@ -508,6 +508,9 @@ const batchLabel = params.get('batchLabel') || '';
 const isWaitlist = params.get('waitlist') === '1';
 // 報名頁因網路較慢未能即時確認名額時會帶 unverified=1：照常報名，資料加註由本會人工確認正取／候補
 const isUnverified = params.get('unverified') === '1';
+// 【2026-12 團體專屬連結】register.html?g=代碼 帶過來的團體代碼，送出時交給後端對照「來源」
+const groupCode  = params.get('g') || '';
+const GROUP_LABELS = { ty26: '桃園市幼教托嬰協會 專案報名', tn26: '台南補教協會 專案報名' };
 
 // 課程中文對應
 const typeMap = {
@@ -531,6 +534,11 @@ document.getElementById('banner-meta').textContent =
   [region, batchLabel || batch].filter(Boolean).join('　|　') || '請確認課程資訊';
 
 if (isUnverified && !isWaitlist) document.getElementById('unverified-banner').style.display = 'block';
+
+// 團體專屬連結：橫幅標示團體名稱
+if (GROUP_LABELS[groupCode]) {
+  document.querySelector('.banner-label').textContent = GROUP_LABELS[groupCode] + '｜已選擇課程';
+}
 
 // 候補模式：顯示提示橫幅、調整標題與文字
 if (isWaitlist) {
@@ -762,6 +770,7 @@ document.getElementById('reg-form').addEventListener('submit', async function(e)
     contactEmail:  document.getElementById('f-contact-email').value.trim(),
     note:          (isUnverified ? '【系統註記：報名時網路較慢未能即時確認名額，請人工確認正取／候補】' : '') + document.getElementById('f-note').value.trim(),
     capacityUnverified: isUnverified,
+    g:             groupCode,   // 團體代碼（沒有就是空字串＝一般個人報名）
     source:        '個人（HTML）',
     timestamp:     new Date().toLocaleString('zh-TW'),
   };
