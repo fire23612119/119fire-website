@@ -510,7 +510,7 @@ const isWaitlist = params.get('waitlist') === '1';
 const isUnverified = params.get('unverified') === '1';
 // 【2026-12 團體專屬連結】register.html?g=代碼 帶過來的團體代碼，送出時交給後端對照「來源」
 const groupCode  = params.get('g') || '';
-const GROUP_LABELS = { ty26: '桃園市幼教托嬰協會 專案報名', tn26: '台南補教協會 專案報名' };
+const GROUP_LABELS = { ty26: '桃園幼教托嬰 專案報名', tn26: '台南補教協會 專案報名' };
 
 // 課程中文對應
 const typeMap = {
