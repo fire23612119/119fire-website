@@ -1,0 +1,64 @@
+# =====================================================================
+# 發布網站（含自動產生課程地區頁面）
+# ── 每次上傳網站檔案到 main 分支時自動執行，每天凌晨也會自動更新一次
+# ── 也可以到 GitHub「Actions」分頁 → 本流程 → Run workflow 手動執行
+# ── 課程地區頁面產生失敗時，網站其他檔案（例如 register.html）仍會照常發布，
+#    但這次執行會顯示紅色 ✗，GitHub 會寄 Email 通知
+# =====================================================================
+name: 發布網站
+
+on:
+  push:
+    branches: [main]          # ← 如果你的分支叫 master，改成 [master]
+  schedule:
+    - cron: '0 18 * * *'      # 每天台灣時間凌晨 2 點（自動拿掉已結束的梯次）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 取得網站檔案
+        uses: actions/checkout@v4
+
+      - name: 準備 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 產生課程地區頁面
+        id: gen
+        continue-on-error: true
+        run: node scripts/build-course-pages.js
+        env:
+          TZ: Asia/Taipei
+
+      - name: 設定 GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: 打包網站
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: 發布網站
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: 課程地區頁面產生失敗提醒
+        if: steps.gen.outcome == 'failure'
+        run: |
+          echo "::error::課程地區頁面產生失敗（網站其他檔案已照常發布）。請展開上方「產生課程地區頁面」查看原因。"
+          exit 1
