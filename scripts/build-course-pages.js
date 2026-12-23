@@ -178,7 +178,7 @@ function regionBlock(all, dir) {
     }).join('');
     return `<div class="rg-panel${i ? '' : ' on'}" data-t="${t}" role="tabpanel">${groups}</div>`;
   }).join('');
-  return `<div class="rg-tabs" role="tablist">${tabs}</div>${panels}<p class="rg-more"><a href="${dir}/">查看所有地區與課程總覽 →</a></p>`;
+  return `<div class="rg-tabs" role="tablist">${tabs}</div>${panels}<p class="rg-more"><a href="${dir}/">開課地區總覽 →</a></p>`;
 }
 
 /* ---------- 共用的頁首、頁尾、樣式 ---------- */
