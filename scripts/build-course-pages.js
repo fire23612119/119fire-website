@@ -3,7 +3,8 @@
    build-course-pages.js — GitHub 自動產生「課程 × 地區」頁面
    ── 由 .github/workflows/deploy-site.yml 在每次上傳網站檔案時自動執行
    ── 讀取：網站根目錄的 register.html、scripts/course-pages-config.json
-   ── 產生：courses/*.html、courses/sitemap.xml（只存在於發布的網站，不會寫回 GitHub 專案）
+   ── 產生：courses/*.html、courses/sitemap.xml，並更新首頁「依地區找課程」區塊
+      （只存在於發布的網站，不會寫回 GitHub 專案）
    ── 頁面內容與「課程地區頁面產生器.html」完全相同（共用下方核心程式）
 ===================================================================== */
 'use strict';
@@ -54,6 +55,13 @@ const REGION_SLUG = {
   '澎湖縣':'penghu','金門縣':'kinmen','連江縣':'matsu'
 };
 const KIND_ORDER = ['初訓', '初訓(三天)', '初訓(二天)', '複訓'];
+/* 首頁「依地區找課程」的分區（新增地區時加進對應的區域；沒列到的會放在「其他」） */
+const REGION_AREAS = [
+  ['北部', ['台北市', '新北市', '基隆市', '宜蘭縣', '桃園區', '中壢區', '桃園市', '新竹市', '新竹縣', '苗栗縣']],
+  ['中部', ['台中市', '彰化縣', '南投縣', '雲林縣']],
+  ['南部', ['嘉義市', '嘉義縣', '台南市', '高雄市', '屏東縣']],
+  ['東部及離島', ['花蓮縣', '台東縣', '澎湖縣', '金門縣', '連江縣']]
+];
 const FEE_KEYS = [
   ['fire|初訓', '防火管理人 初訓'], ['fire|複訓', '防火管理人 複訓'],
   ['security|初訓(三天)', '保安監督人 初訓(三天)'], ['security|初訓(二天)', '保安監督人 初訓(二天)'], ['security|複訓', '保安監督人 複訓'],
@@ -147,7 +155,30 @@ function build(html, opt) {
   out.push({ name: 'sitemap.xml', title: 'sitemap.xml', sub: '提交到 Google Search Console', html:
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     urls.map(u => '  <url><loc>' + esc(u) + '</loc><lastmod>' + genDate + '</lastmod></url>').join('\n') + '\n</urlset>\n' });
+  out.regionBlock = regionBlock(list, dir);   // 首頁「依地區找課程」區塊（GitHub 自動更新 index.html 用）
   return out;
+}
+
+/* ---------- 首頁「依地區找課程」區塊：只列目前有梯次的地區 ---------- */
+function regionBlock(all, dir) {
+  const types = Object.keys(TYPE_INFO).filter(t => all.some(g => g.type === t && g.sessions.length));
+  const md = s => { const m = String(s.label).match(/(\d{1,2})月(\d{1,2})日/); return m ? m[1] + '/' + m[2] : ''; };
+  const tabs = types.map((t, i) =>
+    `<button type="button" class="rg-tab${i ? '' : ' on'}" data-t="${t}" role="tab" aria-selected="${i ? 'false' : 'true'}">${esc(TYPE_INFO[t].label)}</button>`).join('');
+  const panels = types.map((t, i) => {
+    const gs = all.filter(g => g.type === t && g.sessions.length);
+    const known = REGION_AREAS.reduce((a, x) => a.concat(x[1]), []);
+    const areas = REGION_AREAS.concat([['其他', gs.map(g => g.region).filter(r => known.indexOf(r) < 0)]]);
+    const groups = areas.map(([area, regions]) => {
+      const chips = regions.map(r => gs.find(g => g.region === r)).filter(Boolean).map(g => {
+        const next = g.sessions.find(s => s.status !== 'paused');
+        return `<a href="${dir}/${g.file}">${esc(shortRegion(g.region))}${next && md(next) ? `<small>${md(next)} 起</small>` : ''}</a>`;
+      }).join('');
+      return chips ? `<div class="rg-group"><div class="rg-area">${esc(area)}</div><div class="rg-chips">${chips}</div></div>` : '';
+    }).join('');
+    return `<div class="rg-panel${i ? '' : ' on'}" data-t="${t}" role="tabpanel">${groups}</div>`;
+  }).join('');
+  return `<div class="rg-tabs" role="tablist">${tabs}</div>${panels}<p class="rg-more"><a href="${dir}/">查看所有地區與課程總覽 →</a></p>`;
 }
 
 /* ---------- 共用的頁首、頁尾、樣式 ---------- */
@@ -405,6 +436,17 @@ function main() {
   const dir = path.join(root, String(cfg.dir || 'courses').replace(/^\/+|\/+$/g, ''));
   fs.mkdirSync(dir, { recursive: true });
   out.forEach(o => fs.writeFileSync(path.join(dir, o.name), o.html, 'utf8'));
+
+  // 首頁「依地區找課程」：更新 index.html 內兩個標記之間的內容（只改發布出去的網站，不改 GitHub 上的檔案）
+  const idx = path.join(root, 'index.html');
+  if (fs.existsSync(idx)) {
+    const s = fs.readFileSync(idx, 'utf8');
+    const re = /(<!--REGION-LINKS-START-->)[\s\S]*?(<!--REGION-LINKS-END-->)/;
+    if (re.test(s)) {
+      fs.writeFileSync(idx, s.replace(re, (m, a, b) => a + '\n' + out.regionBlock + '\n' + b), 'utf8');
+      console.log('✅ 已更新首頁「依地區找課程」區塊');
+    }
+  }
 
   const pages = out.filter(o => o.name.endsWith('.html'));
   console.log('✅ 已產生 ' + pages.length + ' 個網頁＋sitemap.xml 到 ' + path.relative(root, dir) + '/');
