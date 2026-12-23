@@ -525,6 +525,29 @@
     .footer-contact-grid { grid-template-columns: 1fr; }
   }
 
+  /* ===== 依地區找課程 ===== */
+  .rg-tabs { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:24px; }
+  .rg-tab { font:inherit; font-size:.95rem; font-weight:700; padding:9px 22px; border-radius:999px; border:1.5px solid var(--border); background:#fff; color:var(--teal-700); cursor:pointer; transition:.15s; }
+  .rg-tab:hover { border-color:var(--cyan-500); }
+  .rg-tab.on { background:var(--teal-900); border-color:var(--teal-900); color:#fff; }
+  .rg-panel { display:none; max-width:880px; margin:0 auto; }
+  .rg-panel.on { display:block; }
+  .rg-group { display:flex; gap:16px; align-items:flex-start; padding:14px 0; border-bottom:1px solid var(--border); }
+  .rg-group:last-child { border-bottom:none; }
+  .rg-area { flex:0 0 92px; font-weight:700; color:var(--teal-900); font-size:.92rem; padding-top:8px; }
+  .rg-chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .rg-chips a { display:inline-flex; flex-direction:column; align-items:center; min-width:76px; padding:7px 14px; border:1.5px solid var(--border); border-radius:12px; background:var(--bg); color:var(--teal-900); font-weight:700; font-size:.95rem; line-height:1.35; transition:.15s; }
+  .rg-chips a:hover { border-color:var(--cyan-500); background:var(--cyan-100); transform:translateY(-1px); }
+  .rg-chips small { font-size:.72rem; font-weight:500; color:var(--text-600); }
+  .rg-more { text-align:center; margin-top:20px; font-size:.88rem; }
+  .rg-more a { color:var(--teal-700); font-weight:700; }
+  .rg-more a:hover { color:var(--cyan-500); }
+  @media (max-width:560px) {
+    .rg-group { flex-direction:column; gap:8px; }
+    .rg-area { flex:none; padding-top:0; }
+    .rg-chips { width:100%; }
+    .rg-chips a { min-width:calc(33.33% - 6px); }
+  }
 </style>
 </head>
 <body>
@@ -634,29 +657,17 @@
   </div>
 </section>
 
-<section class="process">
+<section class="process" id="regions">
   <div class="section" style="padding:48px 24px">
-    <div class="section-head" style="margin-bottom:28px">
-      <div class="section-eyebrow">報名流程</div>
-      <h2 style="font-size:1.6rem">三步驟完成線上報名</h2>
+    <div class="section-head" style="margin-bottom:24px">
+      <div class="section-eyebrow">依地區找課程</div>
+      <h2 style="font-size:1.6rem">選擇方便上課的地區</h2>
+      <p>點選地區，即可查看該地區近期開課日期、上課地點並線上報名。</p>
     </div>
-    <div class="process-grid">
-      <div class="process-step">
-        <div class="process-num">01</div>
-        <h3>選擇課程種類</h3>
-        <p>依需求選擇防火管理人、保安監督人或保安檢查員之初訓／複訓課程。</p>
-      </div>
-      <div class="process-step">
-        <div class="process-num">02</div>
-        <h3>依日期或地區挑選梯次</h3>
-        <p>可依「最快開課」查看所有地區的梯次，或依上課地區就近選擇，點選梯次即進入下一步。</p>
-      </div>
-      <div class="process-step">
-        <div class="process-num">03</div>
-        <h3>確認並填寫報名資料</h3>
-        <p>確認上課時間與地點後，系統將自動帶入課程資訊，填寫個人資料即完成報名；額滿梯次可登記候補。</p>
-      </div>
-    </div>
+    <!-- 下面兩個標記之間的地區按鈕，GitHub 發布網站時會依 register.html 的梯次自動更新，請勿手動修改 -->
+    <!--REGION-LINKS-START-->
+<div class="rg-tabs" role="tablist"><button type="button" class="rg-tab on" data-t="fire" role="tab" aria-selected="true">防火管理人</button><button type="button" class="rg-tab" data-t="security" role="tab" aria-selected="false">保安監督人</button><button type="button" class="rg-tab" data-t="inspector" role="tab" aria-selected="false">保安檢查員</button></div><div class="rg-panel on" data-t="fire" role="tabpanel"><div class="rg-group"><div class="rg-area">北部</div><div class="rg-chips"><a href="courses/fire-taipei.html">台北<small>1/11 起</small></a><a href="courses/fire-keelung.html">基隆<small>3/29 起</small></a><a href="courses/fire-yilan.html">宜蘭<small>12/23 起</small></a><a href="courses/fire-taoyuan.html">桃園<small>2/18 起</small></a><a href="courses/fire-zhongli.html">中壢<small>3/25 起</small></a><a href="courses/fire-hsinchu.html">新竹<small>1/5 起</small></a><a href="courses/fire-miaoli.html">苗栗<small>4/12 起</small></a></div></div><div class="rg-group"><div class="rg-area">中部</div><div class="rg-chips"><a href="courses/fire-taichung.html">台中<small>1/19 起</small></a><a href="courses/fire-nantou.html">南投<small>3/3 起</small></a></div></div><div class="rg-group"><div class="rg-area">南部</div><div class="rg-chips"><a href="courses/fire-chiayi.html">嘉義<small>12/29 起</small></a><a href="courses/fire-tainan.html">台南<small>12/23 起</small></a><a href="courses/fire-kaohsiung.html">高雄<small>1/13 起</small></a></div></div><div class="rg-group"><div class="rg-area">東部及離島</div><div class="rg-chips"><a href="courses/fire-hualien.html">花蓮<small>1/26 起</small></a><a href="courses/fire-penghu.html">澎湖<small>3/10 起</small></a><a href="courses/fire-kinmen.html">金門<small>4/8 起</small></a></div></div></div><div class="rg-panel" data-t="security" role="tabpanel"><div class="rg-group"><div class="rg-area">北部</div><div class="rg-chips"><a href="courses/security-taipei.html">台北<small>1/25 起</small></a><a href="courses/security-taoyuan.html">桃園<small>2/19 起</small></a><a href="courses/security-zhongli.html">中壢<small>1/20 起</small></a><a href="courses/security-hsinchu.html">新竹<small>5/18 起</small></a></div></div><div class="rg-group"><div class="rg-area">中部</div><div class="rg-chips"><a href="courses/security-taichung.html">台中<small>4/20 起</small></a></div></div><div class="rg-group"><div class="rg-area">南部</div><div class="rg-chips"><a href="courses/security-chiayi.html">嘉義<small>6/24 起</small></a></div></div></div><div class="rg-panel" data-t="inspector" role="tabpanel"><div class="rg-group"><div class="rg-area">北部</div><div class="rg-chips"><a href="courses/inspector-taipei.html">台北<small>1/7 起</small></a><a href="courses/inspector-taoyuan.html">桃園<small>12/23 起</small></a><a href="courses/inspector-zhongli.html">中壢<small>3/26 起</small></a><a href="courses/inspector-hsinchu.html">新竹<small>2/22 起</small></a></div></div><div class="rg-group"><div class="rg-area">中部</div><div class="rg-chips"><a href="courses/inspector-taichung.html">台中<small>6/23 起</small></a></div></div><div class="rg-group"><div class="rg-area">南部</div><div class="rg-chips"><a href="courses/inspector-chiayi.html">嘉義<small>4/13 起</small></a><a href="courses/inspector-tainan.html">台南<small>3/22 起</small></a><a href="courses/inspector-kaohsiung.html">高雄<small>5/31 起</small></a></div></div></div><p class="rg-more"><a href="courses/">查看所有地區與課程總覽 →</a></p>
+    <!--REGION-LINKS-END-->
   </div>
 </section>
 
@@ -813,6 +824,7 @@
       <a href="course-fire.html">防火管理人</a>
       <a href="course-security.html">保安監督人</a>
       <a href="course-inspector.html">保安檢查員</a>
+      <a href="courses/">各地區開課資訊</a>
     </div>
     <div>
       <h4>網站導覽</h4>
@@ -881,6 +893,16 @@ document.addEventListener('DOMContentLoaded', function() {
     document.body.appendChild(s);
   }, 1200);
 })();
+</script>
+<script>
+/* 依地區找課程：切換課程分頁 */
+document.querySelectorAll('.rg-tab').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var t = btn.getAttribute('data-t');
+    document.querySelectorAll('.rg-tab').forEach(function (b) { var on = b === btn; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    document.querySelectorAll('.rg-panel').forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-t') === t); });
+  });
+});
 </script>
 </body>
 </html>
