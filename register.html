@@ -4514,6 +4514,12 @@ function isSessionOngoing(session) {
 /* =====================================================================
    課程類型設定（顯示用）
 ===================================================================== */
+/* 顯示用課程名稱（2026-12-24）：保安檢查員只有一種課，網頁上不顯示「（初訓）」；
+   資料、表單、主資料庫仍維持「保安檢查員（初訓）」，名額計算不受影響。 */
+function displayCourseName(name) {
+  return /^保安檢查員/.test(name || '') ? '保安檢查員' : (name || '');
+}
+
 const COURSE_TYPE_META = {
   fire: {
     label: "防火管理人",
@@ -5113,7 +5119,7 @@ async function renderBatches() {
       onclick="${locked ? '' : `selectBatch('${s.id}', '${s.course.replace(/'/g,"\\'")}', '${s.label}', '${s.dates.replace(/'/g,"\\'")}', '${s.location.replace(/'/g,"\\'")}', '${s.quota}', \`${s.formUrl}\`, ${isFullNotStarted})`}"
       style="${locked ? 'cursor:not-allowed;' : ''}">
       <div class="card-check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></div>
-      <div class="batch-tag">${s.course}</div>
+      <div class="batch-tag">${displayCourseName(s.course)}</div>
       <h3>${s.label}</h3>
       <div class="batch-meta">
         <span>
@@ -5165,10 +5171,10 @@ function renderConfirm() {
       <div class="confirm-label">課程類別</div>
       <div class="confirm-value">${selected.courseLabel}</div>
     </div>
-    <div class="confirm-row">
+    ${displayCourseName(b.course) === selected.courseLabel ? '' : `<div class="confirm-row">
       <div class="confirm-label">課程名稱</div>
-      <div class="confirm-value">${b.course}</div>
-    </div>
+      <div class="confirm-value">${displayCourseName(b.course)}</div>
+    </div>`}
     <div class="confirm-row">
       <div class="confirm-label">開課地區</div>
       <div class="confirm-value">${selected.region}</div>
@@ -5275,7 +5281,6 @@ document.getElementById('btn-go-form')?.addEventListener('click', async () => {
     waitlist:   selected.batch.isWaitlist ? '1' : '0',
   });
   if (unverified) params.set('unverified', '1');
-  if (REMIND_SRC) params.set('src', REMIND_SRC); // 回訓提醒信連結：批次代碼帶到報名表單（寫入「來源」）
   window.location.href = 'form.html?' + params.toString();
 });
 
@@ -5369,7 +5374,7 @@ function renderDateMode() {
     const days = Math.round((s._end - s._start) / 864e5); // _end 為當天 23:59:59，四捨五入即為天數
     const isFirst = !firstMarked && !st.off && !st.wait && qdRange === 'all';
     if (isFirst) firstMarked = true;
-    const kind = showKind ? `<span class="qd-kind">${(s.course.match(/（([^）]+)）/) || [, ''])[1]}</span>` : '';
+    const kind = (showKind && displayCourseName(s.course) === s.course) ? `<span class="qd-kind">${(s.course.match(/（([^）]+)）/) || [, ''])[1]}</span>` : '';
     html += `
     <button type="button" class="qd-card${isFirst ? ' first' : ''}${st.wait ? ' wait' : ''}" data-id="${s.id}" ${st.off ? 'disabled' : ''}>
       <div class="qd-date"><b>${md(s._start)}</b><span>週${QD_WEEK[s._start.getDay()]}${days > 1 ? '・' + days + '天' : ''}</span></div>
@@ -5488,42 +5493,12 @@ document.getElementById('nav-hamburger')?.addEventListener('click', () => {
   document.getElementById('nav-drawer').classList.toggle('open');
 });
 
-/* =====================================================================
-   網址帶地區時直接顯示該地區梯次（2026-12-23）
-   ── 例：register.html?type=fire&kind=複訓&region=台北市
-      （各地區頁的「查看名額・報名」、回訓提醒信連結都會帶 region）
-   ── region：自動選好該地區、直接顯示梯次（「改選地區」可換其他地區）
-      比對時不分 台/臺、市/縣/區（嘉義 → 嘉義市、桃園 → 桃園區）
-      該地區目前沒有可報名梯次 → 照常顯示，讓學員自己選
-   ── src：回訓提醒批次代碼（R＋民國年月日），帶到 form.html，送出時寫入報名主資料庫「來源」
-===================================================================== */
-const REMIND_SRC = (function () {
-  const s = new URLSearchParams(location.search).get('src') || '';
-  return /^R\d{7}$/.test(s) ? s : '';
-})();
-
-function findRegionParam() {
-  const raw = new URLSearchParams(location.search).get('region');
-  if (!raw) return null;
-  const norm = t => String(t || '').normalize('NFKC').replace(/臺/g, '台').replace(/\s+/g, '');
-  const want = norm(raw).replace(/[市縣區]$/, '');
-  if (!want) return null;
-  const regions = [...new Set(COURSE_DATA
-    .filter(d => d.type === selected.courseType && (selected.courseKind ? d.course.includes(selected.courseKind) : true))
-    .filter(d => d.sessions.some(s => s.status !== 'ended' && s.status !== 'cancelled' && !isSessionExpired(s)))
-    .map(d => d.region))];
-  return regions.find(r => norm(r) === norm(raw)) ||
-         regions.find(r => norm(r).replace(/[市縣區]$/, '') === want) || null;
-}
-
 /* ===== 初始化 ===== */
 ensureCapacityLoaded(); // 頁面載入時就先發出查詢，不等使用者走到第三步
 checkUrl();
 if (selected.courseType) {
-  const preRegion = findRegionParam();
-  setMode(preRegion || new URLSearchParams(location.search).get('mode') === 'region' ? 'region' : 'date');
+  setMode(new URLSearchParams(location.search).get('mode') === 'region' ? 'region' : 'date');
   qdLoadCapacity();
-  if (preRegion) selectRegion(preRegion);   // 直接進入該地區的梯次列表
 }
 </script>
 <script src="shared.js"></script>
