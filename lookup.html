@@ -763,7 +763,7 @@ async function queryCert() {
   var birth = document.getElementById('c-birth').value.trim();
 
   if (!name || !id || !birth) { alert('請輸入姓名、身分證字號與出生年月日'); return; }
-  if (!/^[A-Z][1289]\d{8}$/.test(id)) { alert('身分證字號格式不正確，請確認後再試'); return; }
+  if (!cfIdFormatOk(id)) { alert('身分證字號格式不正確，請確認後再試'); return; }
   if (!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(birth)) { alert('出生年月日格式不正確，請填寫西元年，格式：yyyy/mm/dd'); return; }
 
   hideAll('cert');

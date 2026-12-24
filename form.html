@@ -337,8 +337,9 @@
         </div>
 
         <div class="form-group">
-          <label>身分證字號<span class="req">*</span></label>
-          <input type="text" id="f-id" placeholder="A123456789" maxlength="10">
+          <label>身分證字號／居留證號<span class="req">*</span></label>
+          <input type="text" id="f-id" placeholder="A123456789" maxlength="20" autocapitalize="characters" autocomplete="off">
+          <span class="field-hint">外籍人士請填居留證上的統一證號（共 10 碼）。</span>
           <span class="field-error" id="err-id">請填寫正確的身分證字號</span>
         </div>
 
@@ -399,7 +400,7 @@
 
         <div class="form-group full">
           <label>證書郵寄地址<span class="req">*</span>
-            <span style="font-weight:400;font-size:.8rem;color:var(--text-600);margin-left:6px;">請填寫完整地址，例如：台北市中正區中華路1號1樓</span>
+            <span style="font-weight:400;font-size:.8rem;color:var(--text-600);margin-left:6px;">須含縣市、鄉鎮市區、路街、門牌，例如：台北市中正區中華路1號1樓</span>
           </label>
           <input type="text" id="f-addr" placeholder="白天可收掛號信的地址" autocomplete="off">
           <span class="field-hint">請填寫白天可以收掛號信的地方，以利證書寄送。</span>
@@ -560,10 +561,40 @@ function updateCondFields() {
 updateCondFields();
 
 // ── 驗證 ──
-function validateIdNum(id) {
-  const re = /^[A-Z][12]\d{8}$/;
-  return re.test(id.toUpperCase());
+// 整理輸入：全形轉半形、去掉空白與連字號、轉大寫
+function normalizeIdNum(raw) {
+  return String(raw || '')
+    .replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[\s\-]/g, '').toUpperCase();
 }
+// 正確 → 回傳 ''；有問題 → 回傳要顯示給學員的提示文字
+//   身分證：英文＋1/2＋8 碼數字；新式居留證：英文＋8/9＋8 碼數字；舊式居留證：英文＋A～D＋8 碼數字
+//   三種都用同一套檢查碼（最後一碼）規則
+function idNumProblem(raw) {
+  const id = normalizeIdNum(raw);
+  if (!id) return '請填寫身分證字號或居留證號';
+  if (id.length !== 10) return '證號應為 10 碼，目前是 ' + id.length + ' 碼，請確認';
+  if (!/^[A-Z][1289A-D]\d{8}$/.test(id)) return '證號格式不正確，請對照證件重新確認';
+  const L = 'ABCDEFGHJKLMNPQRSTUVXYWZIO';           // A=10、B=11 … O=35（官方代碼順序）
+  const first = L.indexOf(id[0]) + 10;
+  const second = /[A-D]/.test(id[1]) ? L.indexOf(id[1]) : Number(id[1]);
+  let sum = Math.floor(first / 10) + (first % 10) * 9 + second * 8;
+  for (let i = 2; i <= 8; i++) sum += Number(id[i]) * (9 - i);
+  sum += Number(id[9]);
+  return sum % 10 === 0 ? '' : '證號有誤，可能打錯其中一碼，請對照證件重新確認';
+}
+function checkIdNum() {
+  const msg = idNumProblem(document.getElementById('f-id').value);
+  if (msg) document.getElementById('err-id').textContent = msg;
+  showError('id', !!msg);
+  return !msg;
+}
+// 離開欄位時自動整理並立即提醒
+document.getElementById('f-id').addEventListener('blur', function () {
+  if (!this.value.trim()) return;
+  this.value = normalizeIdNum(this.value);
+  checkIdNum();
+});
 // ── 日期：接受西元或民國，各種寫法都換算成西元 yyyy/mm/dd ──
 //   1980/5/3、1980-05-03、1980.5.3、19800503 → 1980/05/03
 //   69/5/3、民國69年5月3日、0690503、690503（民國）→ 1980/05/03
@@ -624,6 +655,32 @@ function validateEmail(e) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 }
 
+// ── 地址完整性：須有 縣市＋鄉鎮市區＋路街（或村里）＋門牌號碼 ──
+// 完整 → 回傳 ''；不完整 → 回傳要顯示給學員的提示文字
+const ADDR_CITY = /^(臺北市|台北市|新北市|桃園市|臺中市|台中市|臺南市|台南市|高雄市|基隆市|新竹市|新竹縣|嘉義市|嘉義縣|苗栗縣|彰化縣|南投縣|雲林縣|屏東縣|宜蘭縣|花蓮縣|臺東縣|台東縣|澎湖縣|金門縣|連江縣)/;
+function addressProblem(raw) {
+  // 去掉空白與開頭的郵遞區號再檢查（只用來檢查，不會改動學員填的內容）
+  let s = String(raw || '').replace(/\s+/g, '').replace(/^[(（\[]?[0-9０-９\-－]{3,7}[)）\]]?/, '');
+  if (!s) return '請填寫證書郵寄地址';
+  const missing = [];
+  if (ADDR_CITY.test(s)) s = s.replace(ADDR_CITY, ''); else missing.push('縣市');
+  const dist = s.match(/^[^0-9０-９]{1,4}?[鄉鎮市區]/);
+  if (dist) s = s.slice(dist[0].length); else missing.push('鄉鎮市區');
+  if (!/.(路|街|大道|村|里)/.test(s)) missing.push('路街名稱');
+  if (!/[0-9０-９一二三四五六七八九十]號/.test(s)) missing.push('門牌號碼');
+  return missing.length ? '地址不完整，缺少：' + missing.join('、') + '。例如：台北市中正區中華路1號1樓' : '';
+}
+function checkAddress() {
+  const msg = addressProblem(document.getElementById('f-addr').value);
+  if (msg) document.getElementById('err-addr').textContent = msg;
+  showError('addr', !!msg);
+  return !msg;
+}
+// 離開地址欄位時立即提醒
+document.getElementById('f-addr').addEventListener('blur', function () {
+  if (this.value.trim()) checkAddress();
+});
+
 function showError(id, show) {
   document.getElementById('err-' + id)?.classList.toggle('show', show);
   const input = document.getElementById('f-' + id);
@@ -633,17 +690,15 @@ function showError(id, show) {
 function validate() {
   let ok = true;
   const name    = document.getElementById('f-name').value.trim();
-  const idNum   = document.getElementById('f-id').value.trim();
   const birth   = document.getElementById('f-birth').value.trim();
   const mobile  = document.getElementById('f-mobile').value.trim();
   const email   = document.getElementById('f-email').value.trim();
   const fax     = document.getElementById('f-fax').value.trim();
   const meal    = document.getElementById('f-meal').value;
-  const addr    = document.getElementById('f-addr').value.trim();
   const consent = document.getElementById('f-consent').checked;
 
   if (!name)                  { showError('name', true);   ok = false; } else showError('name', false);
-  if (!validateIdNum(idNum))  { showError('id', true);     ok = false; } else showError('id', false);
+  if (!checkIdNum())          ok = false;
   if (!validateDate(birth))   { showError('birth', true);  ok = false; } else showError('birth', false);
   if (!mobile)                { showError('mobile', true); ok = false; } else showError('mobile', false);
 
@@ -661,7 +716,7 @@ function validate() {
   }
 
   if (!meal)                  { showError('meal', true);   ok = false; } else showError('meal', false);
-  if (!addr)                  { showError('addr', true);   ok = false; } else showError('addr', false);
+  if (!checkAddress())        ok = false;
 
   // 複訓：上次上課時間為選填；留空可送出，有填才檢查日期格式
   if (document.getElementById('field-lasttime').classList.contains('show')) {
@@ -753,7 +808,7 @@ document.getElementById('reg-form').addEventListener('submit', async function(e)
     website:       document.getElementById('f-website').value.trim(),
     recaptchaToken: recaptchaToken,
     name:          document.getElementById('f-name').value.trim(),
-    idNum:         document.getElementById('f-id').value.trim().toUpperCase(),
+    idNum:         normalizeIdNum(document.getElementById('f-id').value),
     birth:         document.getElementById('f-birth').value.trim(),
     mobile:        document.getElementById('f-mobile').value.trim(),
     phone:         document.getElementById('f-phone').value.trim(),
