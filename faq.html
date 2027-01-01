@@ -270,11 +270,13 @@
       </div>
     </details>
 
-    <details class="qa">
-      <summary>保安檢查員複訓班次為何開課較少？</summary>
+    <details class="qa" id="inspector-refresher" style="scroll-margin-top:90px">
+      <summary>保安檢查員複訓，應報名哪一個班別？</summary>
       <div class="a">
-        <p>依相關法規規定，保安檢查員<strong>初訓與複訓課程之時數及課程名稱均屬一致</strong>，是以欲參加複訓之學員，<strong>亦得逕行報名初訓課程</strong>，其效力相同。</p>
-        <p>因兩者課程內容一致，本會梯次資源多優先安排於初訓班次，複訓學員逕行選擇初訓場次報名即可，效力並無二致。</p>
+        <p><strong>初次受訓及證書屆期複訓者，均適用本會「保安檢查員」課程。</strong>如未開設複訓班，請直接選擇梯次報名，無須等候。</p>
+        <p>保安檢查員初訓與複訓之課程名稱、時數（8 小時）及費用均相同，複訓學員與初次受訓學員於同一班別上課。上課當日請攜帶上期證書影本。</p>
+        <p>本課程核發之合格證書載明為「初訓」，有效期間自訓練結束之日起三年，效力與複訓證書相同。如服務單位對證書名稱另有要求，請於報名前先行確認。</p>
+        <p><a href="register.html?type=inspector&kind=初訓" style="color:#007C8C;font-weight:700;text-decoration:underline;">查看保安檢查員開課梯次並報名</a></p>
       </div>
     </details>
   </section>
@@ -585,5 +587,10 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <script src="shared.js"></script>
+<script>
+// 從別頁連到某一題時，自動展開那一題（例：faq.html#inspector-refresher）
+(function(){ function go(){ var e = location.hash && document.getElementById(location.hash.slice(1)); if (e && e.tagName === 'DETAILS') { e.open = true; e.scrollIntoView(); } }
+  go(); window.addEventListener('hashchange', go); window.addEventListener('load', go); })();
+</script>
 </body>
 </html>
