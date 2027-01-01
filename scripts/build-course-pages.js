@@ -313,9 +313,15 @@ function regionPage(g, all, fn, fees, base, dir) {
     .concat([...new Set(g.sessions.map(s => s.kind))].filter(k => KIND_ORDER.indexOf(k) < 0));
   const kindText = kinds.length ? kinds.map(k => k.replace(/\(.+\)/, '')).filter((v, i, a) => a.indexOf(v) === i).join('・') : '初訓・複訓';
   const regLink = k => '../register.html?type=' + g.type + (k ? '&kind=' + encodeURIComponent(k) : '') + '&region=' + encodeURIComponent(g.region) + '&mode=region';
-  const title = `${R}${info.label}訓練｜${kindText} 開課日期與線上報名｜${ORG}`;
+  // 標題直接寫出最近一梯的日期（優先選可報名的梯次；額滿的可候補，其次才用）。GitHub 每天自動更新
+  const md = s => { const m = String(s.label).match(/(\d{1,2})月(\d{1,2})日/); return m ? m[1] + '/' + m[2] : ''; };
+  const nextOpen = g.sessions.find(s => s.status !== 'paused' && s.status !== 'full') || g.sessions.find(s => s.status !== 'paused');
+  const nextMD = nextOpen ? md(nextOpen) : '';
+  const title = nextMD
+    ? `${R}${info.label}${kindText}｜${nextMD} 開課｜線上報名｜${ORG}`
+    : `${R}${info.label}訓練｜${kindText} 開課日期與線上報名｜${ORG}`;
   const firstDates = g.sessions.filter(s => s.status !== 'paused').slice(0, 3).map(s => s.label.replace(/（[一二三四五六日]）/g, '')).join('、');
-  const desc = `${R}${info.label}${kindText}近期開課：${firstDates || '請洽本會'}。上課地點：${address || g.region}。可線上報名並查看即時名額。`;
+  const desc = `${nextMD ? R + info.label + '最近 ' + nextMD + ' 開課。' : ''}${R}${info.label}${kindText}近期梯次：${firstDates || '請洽本會'}。上課地點：${address || g.region}。可線上報名並查看即時名額。`;
 
   const tables = kinds.map(k => {
     const ss = g.sessions.filter(s => s.kind === k);
