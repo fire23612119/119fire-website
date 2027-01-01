@@ -39,7 +39,14 @@ const TYPE_INFO = {
   inspector: {
     label: '保安檢查員',
     intro: '本會開辦保安檢查員訓練，參訓資格、課程內容與上課須知請參閱各梯次招生簡章。',
+    hideKind: true,   // 只有一種課：頁面上不顯示「初訓」
+    titleNote: '（複訓學員可報名）',
+    lead: '初次受訓及證書屆期複訓者，均適用本課程。',
+    leadMore: '兩者之課程內容、時數及費用均相同，不另開設複訓班，請直接選擇梯次報名。',
     faq: [
+      ['證書即將到期，需要複訓，應報名哪一個班別？', '請直接報名本頁任一梯次。保安檢查員初訓與複訓之課程名稱、時數（8 小時）及費用均相同，本會不另開設複訓班。上課當日請攜帶上期證書影本。'],
+      ['為何沒有單獨開設「複訓班」？', '因兩者課程相同，初次受訓與複訓學員係於同一班別上課，無須等候複訓班次。'],
+      ['複訓學員上課後，證書會如何記載？', '本課程核發之合格證書載明為「初訓」，有效期間自訓練結束之日起三年，效力與複訓證書相同。如服務單位對證書名稱另有要求，請於報名前先行確認。'],
       ['公司要派多位同仁參訓，可以團體報名嗎？', '可以，歡迎來電洽詢團體報名與專案合作。']
     ]
   }
@@ -311,17 +318,17 @@ function regionPage(g, all, fn, fees, base, dir) {
   const address = regInfo ? regInfo.address : '';
   const kinds = KIND_ORDER.filter(k => g.sessions.some(s => s.kind === k))
     .concat([...new Set(g.sessions.map(s => s.kind))].filter(k => KIND_ORDER.indexOf(k) < 0));
-  const kindText = kinds.length ? kinds.map(k => k.replace(/\(.+\)/, '')).filter((v, i, a) => a.indexOf(v) === i).join('・') : '初訓・複訓';
+  const kindText = info.hideKind ? '' : kinds.length ? kinds.map(k => k.replace(/\(.+\)/, '')).filter((v, i, a) => a.indexOf(v) === i).join('・') : '初訓・複訓';
   const regLink = k => '../register.html?type=' + g.type + (k ? '&kind=' + encodeURIComponent(k) : '') + '&region=' + encodeURIComponent(g.region) + '&mode=region';
   // 標題直接寫出最近一梯的日期（優先選可報名的梯次；額滿的可候補，其次才用）。GitHub 每天自動更新
   const md = s => { const m = String(s.label).match(/(\d{1,2})月(\d{1,2})日/); return m ? m[1] + '/' + m[2] : ''; };
   const nextOpen = g.sessions.find(s => s.status !== 'paused' && s.status !== 'full') || g.sessions.find(s => s.status !== 'paused');
   const nextMD = nextOpen ? md(nextOpen) : '';
   const title = nextMD
-    ? `${R}${info.label}${kindText}｜${nextMD} 開課｜線上報名｜${ORG}`
-    : `${R}${info.label}訓練｜${kindText} 開課日期與線上報名｜${ORG}`;
+    ? `${R}${info.label}${kindText}${info.titleNote || ''}｜${nextMD} 開課｜線上報名｜${ORG}`
+    : `${R}${info.label}訓練${info.titleNote || ''}｜${kindText} 開課日期與線上報名｜${ORG}`;
   const firstDates = g.sessions.filter(s => s.status !== 'paused').slice(0, 3).map(s => s.label.replace(/（[一二三四五六日]）/g, '')).join('、');
-  const desc = `${nextMD ? R + info.label + '最近 ' + nextMD + ' 開課。' : ''}${R}${info.label}${kindText}近期梯次：${firstDates || '請洽本會'}。上課地點：${address || g.region}。可線上報名並查看即時名額。`;
+  const desc = `${nextMD ? R + info.label + '最近 ' + nextMD + ' 開課。' : ''}${R}${info.label}${kindText}近期梯次：${firstDates || '請洽本會'}。${info.lead || ''}上課地點：${address || g.region}。可線上報名並查看即時名額。`;
 
   const tables = kinds.map(k => {
     const ss = g.sessions.filter(s => s.kind === k);
@@ -338,11 +345,11 @@ function regionPage(g, all, fn, fees, base, dir) {
         <td>${act}<div class="small" style="margin-top:4px"><a href="../brochure.html?batch=${encodeURIComponent(s.id)}">招生簡章</a></div></td>
       </tr>`;
     }).join('');
-    return `<h3>${esc(info.label)}（${esc(k)}）</h3>
+    return `<h3>${esc(info.label)}${info.hideKind ? '' : `（${esc(k)}）`}</h3>
       <table data-kind="${esc(k)}" data-more="${regLink(k)}"><thead><tr><th>上課日期</th><th>上課時間</th><th>報名</th></tr></thead><tbody>${rows}</tbody></table>`;
   }).join('');
 
-  const feeLines = kinds.map(k => fees[g.type + '|' + k] ? `${k} ${Number(fees[g.type + '|' + k]).toLocaleString()} 元` : '').filter(Boolean);
+  const feeLines = kinds.map(k => fees[g.type + '|' + k] ? `${info.hideKind ? '' : k + ' '}${Number(fees[g.type + '|' + k]).toLocaleString()} 元` : '').filter(Boolean);
   const feeHtml = feeLines.length ? `<h3>報名費用</h3><p>${esc(feeLines.join('、'))}（個別梯次另有標示者，以該梯次標示為準）</p>` : '';
   const timeLine = regInfo && regInfo.time ? Object.keys(regInfo.time).map(k => `${k}：${regInfo.time[k]}`).join('<br>') : '';
 
@@ -351,10 +358,10 @@ function regionPage(g, all, fn, fees, base, dir) {
 
   const jsonld = [{
     '@context': 'https://schema.org', '@type': 'Course',
-    name: `${R}${info.label}訓練（${kindText}）`, description: desc,
+    name: `${R}${info.label}訓練${kindText ? `（${kindText}）` : ''}`, description: desc,
     provider: { '@type': 'Organization', name: ORG, url: base },
     hasCourseInstance: g.sessions.filter(s => s._start).map(s => ({
-      '@type': 'CourseInstance', name: s.course, courseMode: 'Onsite',
+      '@type': 'CourseInstance', name: info.hideKind ? info.label : s.course, courseMode: 'Onsite',
       startDate: iso(s._start), endDate: iso(s._end),
       location: { '@type': 'Place', name: g.region, address: s.address || address || g.region }
     }))
@@ -374,13 +381,14 @@ function regionPage(g, all, fn, fees, base, dir) {
 <div class="hero"><div class="hero-inner">
   <div class="crumb"><a href="../index.html">首頁</a> › <a href="index.html">開課地區</a> › ${esc(R)}${esc(info.label)}</div>
   <h1>${esc(R)}${esc(info.label)}訓練｜${esc(kindText)}開課日期</h1>
-  <p>${esc(ORG)}在${esc(g.region)}開辦${esc(info.label)}${esc(kindText)}，以下為近期梯次。點選「查看名額・報名」即可查看即時名額並線上報名。</p>
+  <p>${esc(ORG)}在${esc(g.region)}開辦${esc(info.label)}${info.hideKind ? '訓練' : esc(kindText)}，以下為近期梯次。點選「查看名額・報名」即可查看即時名額並線上報名。</p>
 </div></div>
 <main>
   <section>
     <h2>${esc(R)}近期梯次</h2>
+    ${info.lead ? `<div style="margin:10px 0 14px;padding:14px 16px;background:#FFF7E0;border-left:5px solid #E0A100;border-radius:0 8px 8px 0"><b style="font-size:1.1rem">${esc(info.lead)}</b><br>${esc(info.leadMore || '')}</div>` : ''}
     ${g.sessions.length ? tables : `<p class="empty">${esc(g.region)}目前沒有排定的梯次，請參考<a href="index.html">其他地區</a>，或來電 ${PHONE} 洽詢。</p>`}
-    <div class="cta-box"><a class="btn" href="${regLink('')}">線上報名 ${esc(R)}${esc(info.label)}</a><a class="btn light" href="tel:0223612119">電話洽詢 ${PHONE}</a></div>
+    <div class="cta-box"><a class="btn" href="${regLink(kinds.length === 1 ? kinds[0] : '')}">線上報名 ${esc(R)}${esc(info.label)}</a><a class="btn light" href="tel:0223612119">電話洽詢 ${PHONE}</a></div>
   </section>
   <section>
     <h2>上課地點與時間</h2>
