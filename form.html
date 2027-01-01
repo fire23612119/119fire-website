@@ -502,7 +502,8 @@ const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwLs0DYdKOwJpaTbvwV
 // ── 讀取 URL 參數 ──
 const params = new URLSearchParams(location.search);
 const courseType = params.get('type') || '';
-const courseKind = params.get('kind') || '';
+// 網址沒帶初訓／複訓時，從梯次代碼補回來（例：fire-台北-初訓-3806 → 初訓）
+const courseKind = params.get('kind') || (function (m) { return m ? m[1] + (m[2] === '3' ? '(三天)' : m[2] === '2' ? '(二天)' : '') : ''; })((params.get('batch') || '').match(/^(?:fire|security|inspector)-[^-]+-(初訓|複訓)(?:([23])d)?-/));
 const region     = params.get('region') || '';
 const batch      = params.get('batch') || '';
 const batchLabel = params.get('batchLabel') || '';
@@ -530,7 +531,8 @@ document.getElementById('f-kind').value   = courseKind;
 document.getElementById('f-type').value   = courseType;
 
 // 填入橫幅
-document.getElementById('banner-course').textContent = courseFull || '（未指定課程）';
+// 保安檢查員畫面上不顯示（初訓），送出的課程名稱仍是完整的「保安檢查員（初訓）」
+document.getElementById('banner-course').textContent = (courseType === 'inspector' ? typeMap.inspector : courseFull) || '（未指定課程）';
 document.getElementById('banner-meta').textContent =
   [region, batchLabel || batch].filter(Boolean).join('　|　') || '請確認課程資訊';
 
